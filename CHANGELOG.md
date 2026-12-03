@@ -1,5 +1,28 @@
 # Changelog
 
+## Session 32 - Planned Main Sets: Clean / Faded / Bailed (2026-12-03)
+
+A coaching session can now read straight from Copy for Claude whether each key ride was Clean, Faded or Bailed, and what the current clean-minute total is.
+
+### What you'll see on your iPhone
+- **Planned main set** on the Log Ride sheet (indoor rides): reps x minutes @ %FTP. It fills itself in from a name like "Sweet Spot 3x10 @ 90%"; type over it if needed.
+- **Result** row replaces "Completed all intervals": Auto (shows what the app worked out), Clean, Faded or Bailed. Pick one only for odd cases (dropout, trainer glitch).
+- **Copy for Claude**: planned rides print `Plan 3x10 @ 90% (30 min) | Done 10, 10, 4 min @ 90%, 24 min | Faded (last clean 24)`. A new **Clean minutes** section gives one line per zone with the clean total, last 3 results and the next total (clean +3, faded repeats, bailed −5).
+- **RPE** in the export is just the rating now, no "expected" or gap, and the "RPE vs expected" summary line is gone.
+
+### Rules
+- A rep counts only if it averages at least the planned % minus 3%. Clean = every planned rep, each within 30 s of its length (reps under 2 min: judged on total time). Faded = short but at least the last clean total (or no clean ride yet). Bailed = below it.
+- Results are worked out from your history every time, so past rides with plan-style names get tagged without re-editing.
+
+### Levels
+- Only a Bailed ride counts as "not completed" for progression levels. Rides without a plan keep their old completed flag. No saved data is rewritten.
+
+### Under the hood
+- New `src/lib/plannedSet.js` (+ tests). Changed `src/lib/summary.js`, `src/screens/LogRideSheet.jsx`, `src/state/AppDataContext.jsx`. New ride fields: `planned`, `resultOverride`.
+
+### Checks
+- `npm test` (185 passing), `npm run build` passes. Checked the Log Ride sheet in a browser at iPhone width: plan pre-fills from the name, picking Bailed saves `completed: false`. Not tried on a real iPhone.
+
 ## Session 31 - New Rides and Progress Tab Icons (2026-11-15)
 
 ### What you'll see on your iPhone

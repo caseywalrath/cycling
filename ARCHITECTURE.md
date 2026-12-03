@@ -99,6 +99,8 @@ src/
                              #   rideChartPoints, describeSmoothing, read/writeSmoothingChoice
     chartData.js             #   calculateWeeklyHours, calculateWeeklyTSS, calculateMonthlyElevation,
                              #   calculateEFTPHistory, weeklyTimeInZones (Phase 6)
+    plannedSet.js            #   Session 32: parsePlannedSet, plannedFor, resultHistory, resultForDraft,
+                             #   nextTotal, completedFromResult (Clean / Faded / Bailed)
     summary.js               #   getDaysUntilEvent, weekComparison, latestRide, mondayOf,
                              #   buildAnalysisText (Copy for Claude, rebuilt in Session 26), copyToClipboard
     alerts.js                #   buildAlerts, ridesNeedingZone; Phase 6 adds new-best/ramp-rate/
@@ -961,10 +963,12 @@ to help pick the next workout, so it is organised around that. Sections, in orde
 5. **Weekly load** — the last 6 Monday-start weeks, *including weeks with no rides*, with the
    current week marked partial (the chart helper `calculateWeeklyHours` skips empty weeks and is
    left alone).
-6. **Recent rides** (21 days, max 10) — name, zone, duration, NP, IF, TSS, average HR, RPE (written
-   `RPE 8 (expected 7, +1)`, or `RPE not rated`; one line under the list gives the average gap and how
-   many of the last 5 rated rides were +2 or more),
-   completed. With an FTP history, IF is NP ÷ the FTP of the ride's own day, with "(FTP then NNNW)"
+6. **Recent rides** (21 days, max 10) — name, zone, duration, NP, IF, TSS, average HR, RPE (just
+   `RPE 8` or `RPE not rated` since Session 32; the expected value, gap and summary line were removed),
+   and for rides without a plan "completed" / "did NOT finish all intervals" (or a hand-set result).
+   A ride with a planned main set gets a line `Plan 3x10 @ 90% (30 min) | Done 3 reps (10, 10, 4 min)
+   @ 90% (203W avg), 24 min | Faded (last clean 24)` in place of the Main set line (see Planned main
+   sets below). With an FTP history, IF is NP ÷ the FTP of the ride's own day, with "(FTP then NNNW)"
    when that isn't today's; without one, IF is as stored, with "(scored at FTP NNNW)" when that
    differs. Indoor rides in tempo-or-above add a **Main set** line: only in-zone reps (`workReps`
    from `progression.js`, the same filter progression levels use) judged against the ride's own
@@ -973,6 +977,8 @@ to help pick the next workout, so it is organised around that. Sections, in orde
 7. **Interval progression** — last 3 sessions per zone in the last 90 days, in-zone reps at %FTP;
    "none in 90 days (last <date>)" otherwise; a ride labelled for a zone whose reps never reached it
    says "none in zone".
+7b. **Clean minutes** (only when some ride has a plan) — one line per zone: last clean total and
+   the ride it came from, the last 3 results as done/planned minutes, and the next total by the rule.
 8. **Time in zone** (4 weeks) in minutes, Recovery/coasting reported separately and left out of the
    percentages. 9. **Bests (90d)** and **HR drift (30d)** — `n/a` instead of disappearing.
 
@@ -1032,13 +1038,28 @@ detection keep reading the raw bins. Logic is in `lib/rideChart.js`:
   under the chart ("Power and heart rate shown as a 2-min average. Peaks are higher in the raw
   data.") appears only when a window is applied.
 
+## Planned main sets (Session 32)
+- `lib/plannedSet.js`. A ride's plan is `{ reps, minutes, pct }`, saved as `ride.planned` when typed on the
+  Log Ride sheet, else read from the name (`parsePlannedSet`: "3x10 @ 90%", "3 x 8min 88%", "10×1 @ 120%").
+- Reps count only when they average at least planned % − 3% (`PLAN_PCT_TOLERANCE`), via `workReps`.
+- **Clean**: at least the planned number of reps, each no more than 30 s short (plans with reps under 2 min
+  are judged on total time, because rests of 60 s or less merge reps). **Faded**: short, but at least the
+  last clean total for the zone (or no clean ride yet). **Bailed**: below it. A Clean ride sets the clean
+  total to its planned minutes.
+- The result is **never stored**: `resultHistory(rides, zone, ftpFor)` replays the zone oldest first each
+  time. Only `ride.resultOverride` ('clean' | 'faded' | 'bailed' | null) is saved, from the Result row.
+- Levels: on save, `completed = result !== 'bailed'` (`completedFromResult`); rides without a plan or
+  override keep the old flag. The "Completed all intervals" checkbox was removed.
+- Next total (`nextTotal`): clean +3 min, faded repeats the plan, bailed = last clean − 5
+  (`NEXT_CLEAN_ADD_MIN`, `NEXT_BAILED_DROP_MIN`); a split is shown when it divides over the same rep count.
+
 ## Effort rating (RPE) (Session 29)
 - A ride's `rpe` is 1–10, or `null` = not rated. New rides start unrated (`getDefaultFormData` →
   `rpe: null`) and the edit form no longer turns a missing rating into 5. Older rides keep whatever
   was saved. Every reader tolerates `null`: the alert and the export skip it, `calculateNewLevel`
   treats it as "exactly as expected" (`Number(rpe) || expected`), the post-log sheet says "Not rated".
 - One expected-RPE model, `expectedRpe(ride)` in `src/lib/analysis.js` (rules under "Metrics engine"),
-  feeds the Log Ride ring, the Ride page card, the "Feels harder than usual" alert and Copy for Claude,
+  feeds the Log Ride ring, the Ride page card and the "Feels harder than usual" alert (Copy for Claude dropped it in Session 32),
   so they always agree. It is computed when needed and never stored, so changing the rules re-judges old
   rides without touching saved data.
 - **Progression levels are deliberately separate:** `calculateNewLevel` and the levels replay still use

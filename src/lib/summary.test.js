@@ -92,19 +92,24 @@ describe('buildAnalysisText', () => {
     expect(text).toContain('TrainerDay has no sweet-spot level');
   });
 
-  it('writes each ride\'s RPE against what was expected, and says when it was not rated', () => {
+  it('writes each ride\'s RPE rating only, with no expected value', () => {
     const text = build();
-    expect(text).toContain('RPE 7 (expected 8, -1)'); // VO2 session: zone says 8
+    expect(text).toContain('RPE 7');
+    expect(text).not.toContain('expected');
     const unrated = build({ history: [{ ...vo2Session, rpe: null }] });
     expect(unrated).toContain('RPE not rated');
-    expect(unrated).not.toContain('RPE vs expected');
   });
 
-  it('adds one line comparing the last rated rides with what was expected', () => {
-    const text = build();
-    expect(text).toMatch(/RPE vs expected, last \d+ rated rides: [+-]?[\d.]+ avg, (none|\d+ rides?) \+2 or more/);
-    const one = build({ history: [{ ...vo2Session, rpe: 10 }] });
-    expect(one).toContain('RPE vs expected, last 1 rated ride: +2 avg, 1 ride +2 or more');
+  it('prints plan, done and result for a planned ride, and the clean minutes line', () => {
+    const seg2 = (startSec, minutes, avgWatts) => ({ startSec, endSec: startSec + minutes * 60, avgWatts });
+    const ss = (id, date, name, mins) => ({
+      id, date, name, rideType: 'Indoor', zone: 'sweetspot', duration: 60, normalizedPower: 190,
+      intensityFactor: 0.84, tss: 70, rpe: 7,
+      intervalData: { category: 'sweetspot', segments: mins.map((m, i) => seg2(600 + i * 900, m, 203)) },
+    });
+    const text = build({ history: [ss(11, '2026-10-10', 'SS 3x8 @ 88%', [8, 8, 8]), ss(12, '2026-10-15', 'SS 3x10 @ 90%', [10, 10, 4])] });
+    expect(text).toContain('Plan 3x10 @ 90% (30 min) | Done 3 reps (10, 10, 4 min) @ 90% (203W avg), 24 min | Faded (last clean 24)');
+    expect(text).toMatch(/- Sweet Spot: 24 clean min \(last clean Oct 10, 3x8 @ 88%\); last 3: Oct 10 Clean 24\/24, Oct 15 Faded 24\/30; next 30 min \(3x10\)/);
   });
 
   it('shows days since each zone was last trained', () => {

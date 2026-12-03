@@ -11,6 +11,7 @@ import {
 } from '../lib/progression.js';
 import { calculateTSS as tssFor, calculateIF as ifFor, calculateTrainingLoads, getTrainingStatus, estimateLthr, hrTss, dailyLoadSeries, rampRate as computeRampRate } from '../lib/load.js';
 import { buildAnalysisText } from '../lib/summary.js';
+import { cleanPlanned, RESULTS, resultForDraft, completedFromResult } from '../lib/plannedSet.js';
 import { cleanFtpHistory, ftpOnDate, withFtpChange, rescoreRides } from '../lib/ftpHistory.js';
 import { MAXHR_PROMPT_KEY, readDismissals, writeDismissal } from '../lib/alerts.js';
 import { personalBests, records as computeRecords, observedMaxHr } from '../lib/records.js';
@@ -72,6 +73,10 @@ export const getDefaultFormData = () => {
     // isn't saved as a 5.
     rpe: null,
     completed: true,
+    // Session 32: planned main set { reps, minutes, pct } (null = read from the name) and a manual
+    // Clean / Faded / Bailed result (null = worked out). `completed` follows the result on save.
+    planned: null,
+    resultOverride: null,
     duration: '',
     normalizedPower: '',
     rideType: 'Indoor',
@@ -492,7 +497,17 @@ export function AppDataProvider({ children }) {
   const handleLogWorkout = () => {
     const isOutdoor = formData.rideType === 'Outdoor';
     const zone = isOutdoor ? null : formData.zone;
-    const completed = isOutdoor ? true : formData.completed;
+    // Session 32: `completed` (used by progression levels) follows the ride's result; only a
+    // Bailed ride counts as not completed. Without a plan, the saved flag stays as it was.
+    const planned = isOutdoor ? null : cleanPlanned(formData.planned);
+    const resultOverride = isOutdoor || !RESULTS.includes(formData.resultOverride) ? null : formData.resultOverride;
+    const draftResult = isOutdoor ? null : resultForDraft(history, {
+      ...(editingRide ? history.find(w => w.id === editingRide) : {}),
+      ...formData, planned, resultOverride, zone,
+      id: editingRide ?? undefined,
+      intervalData: pendingFitDetail?.detection ?? (editingRide ? history.find(w => w.id === editingRide)?.intervalData : null),
+    }, (w) => ftpOnDate(ftpHistory, w.date, currentFTP));
+    const completed = isOutdoor ? true : completedFromResult(draftResult?.result ?? resultOverride, formData.completed !== false);
     const distance = isOutdoor ? formData.distance : 0;
     const elevation = isOutdoor ? formData.elevation : 0;
     const duration = parseDuration(formData.duration);
@@ -533,6 +548,8 @@ export function AppDataProvider({ children }) {
         ...formData,
         zone,
         completed,
+        planned,
+        resultOverride,
         distance,
         elevation,
         duration,
@@ -603,6 +620,8 @@ export function AppDataProvider({ children }) {
         ...formData,
         zone,
         completed,
+        planned,
+        resultOverride,
         distance,
         elevation,
         duration,
@@ -705,6 +724,8 @@ export function AppDataProvider({ children }) {
       workoutLevelSource: workout.workoutLevelSource === 'manual' ? 'manual' : null,
       rpe: workout.rpe ?? null,
       completed: workout.completed !== false,
+      planned: workout.planned || null,
+      resultOverride: workout.resultOverride || null,
       duration: workout.duration,
       normalizedPower: workout.normalizedPower,
       rideType: workout.rideType || 'Indoor',
