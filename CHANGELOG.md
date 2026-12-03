@@ -1,5 +1,18 @@
 # Changelog
 
+## Session 33 - Ride Names from TrainerDay Files (2026-12-03)
+
+### What you'll see on your iPhone
+- **Imported rides get their TrainerDay name.** TrainerDay's FIT files have no workout name inside, only in the file name. Importing `Sweet_Spot_3x8-261125.fit` now fills the name as "Sweet Spot 3x8" (date suffix and underscores removed). A name you already typed is kept. Attaching a file to an existing ride still called "Indoor ride" renames it too.
+- **Plans read from names without a %.** "Sweet Spot 3x8" and "Sweet Spot 2.5x10" (two and a half reps, 25 min) now count as plans. With no %, reps count from the zone's floor, and the export writes "3x8 @ Sweet Spot". Type a % in the Planned main set box for a stricter target.
+- Half reps: Clean needs every whole rep full length and the total reached.
+
+### Checked with your files
+- Nov 25 `Sweet Spot 3x8` → Clean 24/24. Dec 2 `Sweet Spot 2.5x10` → 10, 10, 4 min = Faded 24/25 (last clean 24); next 25 min.
+
+### Under the hood
+- `src/lib/rideFiles.js`: new `rideNameFromFileName`. `src/state/AppDataContext.jsx`: import and attach use it. `src/lib/plannedSet.js`: optional %, half reps, `planFloor`. Tests added; `npm test` 188 passing, build passes.
+
 ## Session 32 - Planned Main Sets: Clean / Faded / Bailed (2026-12-03)
 
 A coaching session can now read straight from Copy for Claude whether each key ride was Clean, Faded or Bailed, and what the current clean-minute total is.

@@ -170,7 +170,7 @@ const compactWork = (work) => {
 
 // "Plan 3x10 @ 90% (30 min) | Done 10, 10, 4 @ 90% (203W avg), 24 min | Faded (last clean 24)".
 const planLine = (e, ftp, ofFtp) => {
-  const plan = `Plan ${formatPlanned(e.planned)} (${halfMinutes(e.plannedSec)} min)`;
+  const plan = `Plan ${formatPlanned(e.planned, e.zone)} (${halfMinutes(e.plannedSec)} min)`;
   let done;
   if (!e.reps) done = 'Done: no interval data';
   else if (e.reps.length === 0) done = 'Done: no reps at target';
@@ -347,7 +347,7 @@ export const buildAnalysisText = ({ history, currentFTP, currentEftp, event, loa
     const name = getZoneName(id);
     const lastCleanEntry = [...entries].reverse().find(e => e.result === 'clean');
     const head = lastCleanEntry
-      ? `${halfMinutes(lastCleanEntry.plannedSec)} clean min (last clean ${shortDate(lastCleanEntry.ride.date)}, ${formatPlanned(lastCleanEntry.planned)})`
+      ? `${halfMinutes(lastCleanEntry.plannedSec)} clean min (last clean ${shortDate(lastCleanEntry.ride.date)}, ${formatPlanned(lastCleanEntry.planned, id)})`
       : 'no clean ride yet';
     const last3 = entries.slice(-3).map(e => `${shortDate(e.ride.date)} ${e.result ? RESULT_LABEL[e.result] : 'no data'} ${e.doneSec != null ? halfMinutes(e.doneSec) : '?'}/${halfMinutes(e.plannedSec)}`);
     const next = nextTotal(entries);

@@ -382,8 +382,8 @@ export default function LogRideSheet({ open, onClose, onSaved, onAttached }) {
                   value={planValue.minutes} onChange={(e) => setPlanField('minutes', e.target.value)}
                   className="w-16 min-h-[44px] bg-gray-700 rounded-lg px-2 text-center tabular-nums" />
                 <span className="text-gray-400">min @</span>
-                <input type="number" inputMode="numeric" min="40" max="200" aria-label="Planned percent of FTP" placeholder="%"
-                  value={planValue.pct} onChange={(e) => setPlanField('pct', e.target.value)}
+                <input type="number" inputMode="numeric" min="40" max="200" aria-label="Planned percent of FTP" placeholder={formData.zone && formData.zone !== 'recovery' ? 'zone' : '%'}
+                  value={planValue.pct ?? ''} onChange={(e) => setPlanField('pct', e.target.value)}
                   className="w-16 min-h-[44px] bg-gray-700 rounded-lg px-2 text-center tabular-nums" />
                 <span className="text-gray-400">%</span>
               </div>

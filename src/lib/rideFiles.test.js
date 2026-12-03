@@ -122,3 +122,14 @@ describe('buildRideFromRecords — HR-only ride', () => {
     expect(Object.keys(ride.bests)).toHaveLength(0);
   });
 });
+
+import { rideNameFromFileName } from './rideFiles.js';
+describe('rideNameFromFileName (Session 33)', () => {
+  it('takes the TrainerDay workout name from the file name', () => {
+    expect(rideNameFromFileName('Sweet_Spot_2.5x10-261202.fit')).toBe('Sweet Spot 2.5x10');
+    expect(rideNameFromFileName('Sweet_Spot_3x8-261125.fit')).toBe('Sweet Spot 3x8');
+    expect(rideNameFromFileName('Threshold 2x20_2026-12-02.tcx')).toBe('Threshold 2x20');
+    expect(rideNameFromFileName('20261202.fit')).toBe('');
+    expect(rideNameFromFileName('Activity.fit')).toBe('');
+  });
+});

@@ -70,3 +70,21 @@ describe('resultHistory', () => {
     expect(completedFromResult(null, false)).toBe(false);
   });
 });
+
+describe('Session 33: TrainerDay names', () => {
+  it('reads names with no % and half reps', () => {
+    expect(parsePlannedSet('Sweet Spot 3x8')).toEqual({ reps: 3, minutes: 8, pct: null });
+    expect(parsePlannedSet('Sweet Spot 2.5x10')).toEqual({ reps: 2.5, minutes: 10, pct: null });
+    expect(parsePlannedSet('Ride 2026-12-02')).toBeNull();
+  });
+
+  it('uses the zone floor when the plan has no %, and needs the half rep for clean', () => {
+    const half = ride(5, '2026-12-02', 'Sweet Spot 2.5x10', [[10, 90], [10, 90], [4, 90]]);
+    const prior = ride(6, '2026-11-25', 'Sweet Spot 3x8', [[8, 88], [8, 88], [8, 88]]);
+    const e = resultHistory([prior, half], 'sweetspot', ftpFor);
+    expect(e.map(x => x.result)).toEqual(['clean', 'faded']);
+    expect(e[1].plannedSec).toBe(25 * 60);
+    const fullHalf = ride(7, '2026-12-02', 'Sweet Spot 2.5x10', [[10, 90], [10, 90], [5, 90]]);
+    expect(resultHistory([fullHalf], 'sweetspot', ftpFor)[0].result).toBe('clean');
+  });
+});

@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef, useMemo 
 import GoogleDriveSync from '../google-drive-sync.js';
 import { ZONES, DEFAULT_LEVELS } from '../lib/zones.js';
 import { toLocalDateStr, parseDuration } from '../lib/dates.js';
-import { parseFitFile, parseTcxFile, findMatchingRideForImport } from '../lib/rideFiles.js';
+import { parseFitFile, parseTcxFile, findMatchingRideForImport, rideNameFromFileName } from '../lib/rideFiles.js';
 import { EFTP_PROMPT_KEY, buildEftpTimeline } from '../lib/eftp.js';
 import { detectIntervals } from '../lib/intervals.js';
 import {
@@ -768,6 +768,8 @@ export function AppDataProvider({ children }) {
     reader.onload = async (e) => {
       try {
         const parsed = isTcx ? parseTcxFile(e.target.result) : await parseFitFile(e.target.result);
+        // Session 33: TrainerDay's workout name is only in the file name.
+        parsed.fileRideName = rideNameFromFileName(file.name);
         const existingMatch = findMatchingRideForImport(history, parsed);
         const detection = currentFTP
           ? detectIntervals(parsed.stream, ftpOn(parsed.date), parsed.laps, { indoor: parsed.rideType !== 'Outdoor' })
@@ -784,9 +786,12 @@ export function AppDataProvider({ children }) {
   // Pre-fills Log Ride form fields from a parsed file. Does not touch Ride Name or RPE — the
   // user still classifies and confirms those before saving.
   const applyRideImport = ({ parsed, detection }) => {
+    const { fileRideName, ...fields } = parsed;
     setFormData(prev => ({
       ...prev,
-      ...parsed,
+      ...fields,
+      // Session 33: the workout name from the file name, unless a name was already typed.
+      name: prev.name || fileRideName || '',
       workoutLevel: null,
       workoutLevelSource: null,
       // A new file is a new ride: a rating tapped earlier on an abandoned form must not carry over.
@@ -802,8 +807,11 @@ export function AppDataProvider({ children }) {
   // full-resolution bests/hrStats/avgPower onto the ride (§5.1), same as a fresh import.
   // Returns { rideId, detection }.
   const attachRideFile = (existing, { parsed, detection }) => {
+    // Session 33: a ride still on its default name takes the workout name from the file.
+    const genericName = !existing.name || /^(indoor|outdoor) ride$/i.test(existing.name);
     setHistory(prev => prev.map(w => w.id === existing.id ? {
       ...w,
+      ...(genericName && parsed.fileRideName ? { name: parsed.fileRideName } : {}),
       stream: parsed.stream,
       bests: parsed.bests,
       hrStats: parsed.hrStats,

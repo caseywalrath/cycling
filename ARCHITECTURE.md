@@ -1040,7 +1040,10 @@ detection keep reading the raw bins. Logic is in `lib/rideChart.js`:
 
 ## Planned main sets (Session 32)
 - `lib/plannedSet.js`. A ride's plan is `{ reps, minutes, pct }`, saved as `ride.planned` when typed on the
-  Log Ride sheet, else read from the name (`parsePlannedSet`: "3x10 @ 90%", "3 x 8min 88%", "10×1 @ 120%").
+  Log Ride sheet, else read from the name (`parsePlannedSet`: "3x10 @ 90%", "3 x 8min 88%", "10×1 @ 120%";
+  since Session 33 also "Sweet Spot 3x8" with no % → `pct: null`, judged from the zone floor − 3%, and
+  half reps "2.5x10"). Imported files take their name from the file name (`rideNameFromFileName` in
+  `rideFiles.js`), because TrainerDay FIT files carry no workout name inside.
 - Reps count only when they average at least planned % − 3% (`PLAN_PCT_TOLERANCE`), via `workReps`.
 - **Clean**: at least the planned number of reps, each no more than 30 s short (plans with reps under 2 min
   are judged on total time, because rests of 60 s or less merge reps). **Faded**: short, but at least the

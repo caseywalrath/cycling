@@ -125,6 +125,21 @@ export const avgPowerFromSeries = (power) => {
   return Math.round(power.reduce((a, b) => a + (b || 0), 0) / power.length);
 };
 
+// Ride name from a ride file's name (Session 33). FIT files from TrainerDay carry no workout name
+// inside; it is only in the file name: "Sweet_Spot_2.5x10-261202.fit" → "Sweet Spot 2.5x10".
+// Strips the extension, a trailing date ("-261202", "_2026-12-02", "-20261202") and turns
+// underscores into spaces. Returns '' for names that are only a date/number or a generic export
+// name ("activity", "ride", "workout"), so the form keeps its default.
+export const rideNameFromFileName = (fileName) => {
+  if (typeof fileName !== 'string') return '';
+  let base = fileName.replace(/^.*[\\/]/, '').replace(/\.(fit|tcx)$/i, '');
+  base = base.replace(/[-_ ]+(\d{6}|\d{8}|\d{4}-\d{2}-\d{2})([-_ T]\d{2,6})?$/, '');
+  base = base.replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!/[a-z]/i.test(base)) return '';
+  if (/^(activity|ride|workout|track|export|indoor|outdoor)( \d+)?$/i.test(base)) return '';
+  return base;
+};
+
 // Parse a .FIT file (ArrayBuffer) into Log Ride form field values.
 // Only pre-fills the fields a FIT file can actually tell us (date, duration,
 // power, distance, elevation, indoor/outdoor) — Zone, Ride Name, and RPE are
