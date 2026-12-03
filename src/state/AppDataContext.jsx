@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef, useMemo 
 import GoogleDriveSync from '../google-drive-sync.js';
 import { ZONES, DEFAULT_LEVELS } from '../lib/zones.js';
 import { toLocalDateStr, parseDuration } from '../lib/dates.js';
-import { parseFitFile, parseTcxFile, findMatchingRideForImport } from '../lib/rideFiles.js';
+import { parseFitFile, parseTcxFile, findMatchingRideForImport, rideNameFromFileName } from '../lib/rideFiles.js';
 import { EFTP_PROMPT_KEY, buildEftpTimeline } from '../lib/eftp.js';
 import { detectIntervals } from '../lib/intervals.js';
 import {
@@ -11,6 +11,7 @@ import {
 } from '../lib/progression.js';
 import { calculateTSS as tssFor, calculateIF as ifFor, calculateTrainingLoads, getTrainingStatus, estimateLthr, hrTss, dailyLoadSeries, rampRate as computeRampRate } from '../lib/load.js';
 import { buildAnalysisText } from '../lib/summary.js';
+import { cleanPlanned, RESULTS, resultForDraft, completedFromResult } from '../lib/plannedSet.js';
 import { cleanFtpHistory, ftpOnDate, withFtpChange, rescoreRides } from '../lib/ftpHistory.js';
 import { MAXHR_PROMPT_KEY, readDismissals, writeDismissal } from '../lib/alerts.js';
 import { personalBests, records as computeRecords, observedMaxHr } from '../lib/records.js';
@@ -72,6 +73,10 @@ export const getDefaultFormData = () => {
     // isn't saved as a 5.
     rpe: null,
     completed: true,
+    // Session 32: planned main set { reps, minutes, pct } (null = read from the name) and a manual
+    // Clean / Faded / Bailed result (null = worked out). `completed` follows the result on save.
+    planned: null,
+    resultOverride: null,
     duration: '',
     normalizedPower: '',
     rideType: 'Indoor',
@@ -492,7 +497,17 @@ export function AppDataProvider({ children }) {
   const handleLogWorkout = () => {
     const isOutdoor = formData.rideType === 'Outdoor';
     const zone = isOutdoor ? null : formData.zone;
-    const completed = isOutdoor ? true : formData.completed;
+    // Session 32: `completed` (used by progression levels) follows the ride's result; only a
+    // Bailed ride counts as not completed. Without a plan, the saved flag stays as it was.
+    const planned = isOutdoor ? null : cleanPlanned(formData.planned);
+    const resultOverride = isOutdoor || !RESULTS.includes(formData.resultOverride) ? null : formData.resultOverride;
+    const draftResult = isOutdoor ? null : resultForDraft(history, {
+      ...(editingRide ? history.find(w => w.id === editingRide) : {}),
+      ...formData, planned, resultOverride, zone,
+      id: editingRide ?? undefined,
+      intervalData: pendingFitDetail?.detection ?? (editingRide ? history.find(w => w.id === editingRide)?.intervalData : null),
+    }, (w) => ftpOnDate(ftpHistory, w.date, currentFTP));
+    const completed = isOutdoor ? true : completedFromResult(draftResult?.result ?? resultOverride, formData.completed !== false);
     const distance = isOutdoor ? formData.distance : 0;
     const elevation = isOutdoor ? formData.elevation : 0;
     const duration = parseDuration(formData.duration);
@@ -533,6 +548,8 @@ export function AppDataProvider({ children }) {
         ...formData,
         zone,
         completed,
+        planned,
+        resultOverride,
         distance,
         elevation,
         duration,
@@ -603,6 +620,8 @@ export function AppDataProvider({ children }) {
         ...formData,
         zone,
         completed,
+        planned,
+        resultOverride,
         distance,
         elevation,
         duration,
@@ -705,6 +724,8 @@ export function AppDataProvider({ children }) {
       workoutLevelSource: workout.workoutLevelSource === 'manual' ? 'manual' : null,
       rpe: workout.rpe ?? null,
       completed: workout.completed !== false,
+      planned: workout.planned || null,
+      resultOverride: workout.resultOverride || null,
       duration: workout.duration,
       normalizedPower: workout.normalizedPower,
       rideType: workout.rideType || 'Indoor',
@@ -747,6 +768,8 @@ export function AppDataProvider({ children }) {
     reader.onload = async (e) => {
       try {
         const parsed = isTcx ? parseTcxFile(e.target.result) : await parseFitFile(e.target.result);
+        // Session 33: TrainerDay's workout name is only in the file name.
+        parsed.fileRideName = rideNameFromFileName(file.name);
         const existingMatch = findMatchingRideForImport(history, parsed);
         const detection = currentFTP
           ? detectIntervals(parsed.stream, ftpOn(parsed.date), parsed.laps, { indoor: parsed.rideType !== 'Outdoor' })
@@ -763,9 +786,12 @@ export function AppDataProvider({ children }) {
   // Pre-fills Log Ride form fields from a parsed file. Does not touch Ride Name or RPE — the
   // user still classifies and confirms those before saving.
   const applyRideImport = ({ parsed, detection }) => {
+    const { fileRideName, ...fields } = parsed;
     setFormData(prev => ({
       ...prev,
-      ...parsed,
+      ...fields,
+      // Session 33: the workout name from the file name, unless a name was already typed.
+      name: prev.name || fileRideName || '',
       workoutLevel: null,
       workoutLevelSource: null,
       // A new file is a new ride: a rating tapped earlier on an abandoned form must not carry over.
@@ -781,8 +807,11 @@ export function AppDataProvider({ children }) {
   // full-resolution bests/hrStats/avgPower onto the ride (§5.1), same as a fresh import.
   // Returns { rideId, detection }.
   const attachRideFile = (existing, { parsed, detection }) => {
+    // Session 33: a ride still on its default name takes the workout name from the file.
+    const genericName = !existing.name || /^(indoor|outdoor) ride$/i.test(existing.name);
     setHistory(prev => prev.map(w => w.id === existing.id ? {
       ...w,
+      ...(genericName && parsed.fileRideName ? { name: parsed.fileRideName } : {}),
       stream: parsed.stream,
       bests: parsed.bests,
       hrStats: parsed.hrStats,

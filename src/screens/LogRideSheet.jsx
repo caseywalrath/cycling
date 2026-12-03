@@ -6,6 +6,8 @@ import { LEVEL_AT_REFERENCE } from '../lib/progression.js';
 import { shortDayDate } from '../lib/format.js';
 import { estimateLthr, hrTss } from '../lib/load.js';
 import { useAppData } from '../state/AppDataContext.jsx';
+import { parsePlannedSet, cleanPlanned, resultForDraft, RESULTS, RESULT_LABEL } from '../lib/plannedSet.js';
+import { ftpOnDate } from '../lib/ftpHistory.js';
 import { Sheet, Button, Chip, SegmentedControl, useToast } from '../components/ui/index.js';
 import RpeButtons from '../components/RpeButtons.jsx';
 
@@ -21,7 +23,7 @@ export default function LogRideSheet({ open, onClose, onSaved, onAttached }) {
   const {
     formData, setFormData, editingRide, pendingFitDetail, setPendingFitDetail,
     saveRide, importRideFile, applyRideImport, attachRideFile, calculateTSS, calculateIF, currentFTP,
-    userProfile, formStructureLevel,
+    userProfile, formStructureLevel, history, ftpHistory,
   } = useAppData();
   const toast = useToast();
 
@@ -116,6 +118,21 @@ export default function LogRideSheet({ open, onClose, onSaved, onAttached }) {
     workoutLevel: Math.min(10, Math.max(1, Math.round(v * 2) / 2)),
     workoutLevelSource: 'manual',
   });
+
+  // Session 32: planned main set (pre-filled from the workout name) and its result.
+  const namePlan = parsePlannedSet(formData.name);
+  const planValue = formData.planned || namePlan || { reps: '', minutes: '', pct: '' };
+  const setPlanField = (key, value) => setFormData({
+    ...formData,
+    planned: { ...planValue, [key]: value === '' ? '' : Number(value) },
+  });
+  const editRide = isEdit ? history.find(w => w.id === editingRide) : null;
+  const draftEntry = isIndoor && cleanPlanned(planValue) ? resultForDraft(history, {
+    ...(editRide || {}), ...formData, planned: cleanPlanned(planValue), resultOverride: null,
+    id: editingRide ?? undefined,
+    intervalData: pendingFitDetail?.detection ?? editRide?.intervalData ?? null,
+  }, (w) => ftpOnDate(ftpHistory, w.date, currentFTP)) : null;
+  const autoLabel = draftEntry?.result ? `Auto: ${RESULT_LABEL[draftEntry.result]}` : 'Auto';
 
   const importedSummary = !isEdit && mode === 'import' && pendingFitDetail && !pendingImport;
   const showManualFields = isEdit || mode === 'manual' || (importedSummary && showNumbers);
@@ -352,12 +369,43 @@ export default function LogRideSheet({ open, onClose, onSaved, onAttached }) {
           )}
 
           {isIndoor && (
-            <label className="flex items-center gap-2 text-base min-h-[44px]">
-              <input type="checkbox" checked={formData.completed}
-                onChange={(e) => setFormData({ ...formData, completed: e.target.checked })}
-                className="rounded w-5 h-5" />
-              Completed all intervals
-            </label>
+            <div>
+              <label className={labelClass}>
+                Planned main set{!formData.planned && namePlan ? ' (from name)' : ''}
+              </label>
+              <div className="flex items-center gap-2 text-base">
+                <input type="number" inputMode="numeric" min="1" aria-label="Planned reps" placeholder="reps"
+                  value={planValue.reps} onChange={(e) => setPlanField('reps', e.target.value)}
+                  className="w-16 min-h-[44px] bg-gray-700 rounded-lg px-2 text-center tabular-nums" />
+                <span className="text-gray-400">x</span>
+                <input type="number" inputMode="decimal" min="0.5" step="0.5" aria-label="Planned minutes per rep" placeholder="min"
+                  value={planValue.minutes} onChange={(e) => setPlanField('minutes', e.target.value)}
+                  className="w-16 min-h-[44px] bg-gray-700 rounded-lg px-2 text-center tabular-nums" />
+                <span className="text-gray-400">min @</span>
+                <input type="number" inputMode="numeric" min="40" max="200" aria-label="Planned percent of FTP" placeholder={formData.zone && formData.zone !== 'recovery' ? 'zone' : '%'}
+                  value={planValue.pct ?? ''} onChange={(e) => setPlanField('pct', e.target.value)}
+                  className="w-16 min-h-[44px] bg-gray-700 rounded-lg px-2 text-center tabular-nums" />
+                <span className="text-gray-400">%</span>
+              </div>
+              <label className={`${labelClass} mt-3`}>Result</label>
+              <div className="grid grid-cols-4 gap-1" role="radiogroup" aria-label="Result">
+                {[[null, autoLabel], ...RESULTS.map(r => [r, RESULT_LABEL[r]])].map(([value, label]) => {
+                  const active = (formData.resultOverride || null) === value;
+                  return (
+                    <button key={label} type="button" role="radio" aria-checked={active}
+                      onClick={() => setFormData({ ...formData, resultOverride: value })}
+                      className={`min-h-[44px] rounded-lg text-sm font-medium ${active ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-300'}`}>
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-gray-500 mt-1">
+                {cleanPlanned(planValue)
+                  ? 'Clean: every rep at target. Faded: short, but at least your last clean total. Bailed: below it. Pick one to override.'
+                  : 'No plan: tap a result if you want one recorded.'}
+              </p>
+            </div>
           )}
 
           <div>

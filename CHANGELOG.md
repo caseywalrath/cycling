@@ -1,5 +1,41 @@
 # Changelog
 
+## Session 33 - Ride Names from TrainerDay Files (2026-12-03)
+
+### What you'll see on your iPhone
+- **Imported rides get their TrainerDay name.** TrainerDay's FIT files have no workout name inside, only in the file name. Importing `Sweet_Spot_3x8-261125.fit` now fills the name as "Sweet Spot 3x8" (date suffix and underscores removed). A name you already typed is kept. Attaching a file to an existing ride still called "Indoor ride" renames it too.
+- **Plans read from names without a %.** "Sweet Spot 3x8" and "Sweet Spot 2.5x10" (two and a half reps, 25 min) now count as plans. With no %, reps count from the zone's floor, and the export writes "3x8 @ Sweet Spot". Type a % in the Planned main set box for a stricter target.
+- Half reps: Clean needs every whole rep full length and the total reached.
+
+### Checked with your files
+- Nov 25 `Sweet Spot 3x8` → Clean 24/24. Dec 2 `Sweet Spot 2.5x10` → 10, 10, 4 min = Faded 24/25 (last clean 24); next 25 min.
+
+### Under the hood
+- `src/lib/rideFiles.js`: new `rideNameFromFileName`. `src/state/AppDataContext.jsx`: import and attach use it. `src/lib/plannedSet.js`: optional %, half reps, `planFloor`. Tests added; `npm test` 188 passing, build passes.
+
+## Session 32 - Planned Main Sets: Clean / Faded / Bailed (2026-12-03)
+
+A coaching session can now read straight from Copy for Claude whether each key ride was Clean, Faded or Bailed, and what the current clean-minute total is.
+
+### What you'll see on your iPhone
+- **Planned main set** on the Log Ride sheet (indoor rides): reps x minutes @ %FTP. It fills itself in from a name like "Sweet Spot 3x10 @ 90%"; type over it if needed.
+- **Result** row replaces "Completed all intervals": Auto (shows what the app worked out), Clean, Faded or Bailed. Pick one only for odd cases (dropout, trainer glitch).
+- **Copy for Claude**: planned rides print `Plan 3x10 @ 90% (30 min) | Done 10, 10, 4 min @ 90%, 24 min | Faded (last clean 24)`. A new **Clean minutes** section gives one line per zone with the clean total, last 3 results and the next total (clean +3, faded repeats, bailed −5).
+- **RPE** in the export is just the rating now, no "expected" or gap, and the "RPE vs expected" summary line is gone.
+
+### Rules
+- A rep counts only if it averages at least the planned % minus 3%. Clean = every planned rep, each within 30 s of its length (reps under 2 min: judged on total time). Faded = short but at least the last clean total (or no clean ride yet). Bailed = below it.
+- Results are worked out from your history every time, so past rides with plan-style names get tagged without re-editing.
+
+### Levels
+- Only a Bailed ride counts as "not completed" for progression levels. Rides without a plan keep their old completed flag. No saved data is rewritten.
+
+### Under the hood
+- New `src/lib/plannedSet.js` (+ tests). Changed `src/lib/summary.js`, `src/screens/LogRideSheet.jsx`, `src/state/AppDataContext.jsx`. New ride fields: `planned`, `resultOverride`.
+
+### Checks
+- `npm test` (185 passing), `npm run build` passes. Checked the Log Ride sheet in a browser at iPhone width: plan pre-fills from the name, picking Bailed saves `completed: false`. Not tried on a real iPhone.
+
 ## Session 31 - New Rides and Progress Tab Icons (2026-11-15)
 
 ### What you'll see on your iPhone

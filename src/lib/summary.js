@@ -1,32 +1,15 @@
 import { parseDateLocal, toLocalDateStr, formatDateWithDay } from './dates.js';
 import { ZONES, ZONE_BOUNDS, ZONE_COGGAN_LEVEL, getZoneName, zoneWattRange } from './zones.js';
-import { timeInZones, aerobicDecoupling, expectedRpe, recentRpeGaps, RPE_BIG_GAP } from './analysis.js';
+import { timeInZones, aerobicDecoupling } from './analysis.js';
+import { resultHistory, nextTotal, formatPlanned, RESULT_LABEL, NEXT_CLEAN_ADD_MIN, NEXT_BAILED_DROP_MIN } from './plannedSet.js';
 import { workReps, rideFtpAtTime, ZONE_SET_TOLERANCE } from './progression.js';
 import { getTrainingStatus, estimateLthr } from './load.js';
 import { EFTP_20MIN_FACTOR } from './eftp.js';
 import { ftpOnDate, describeFtpHistory } from './ftpHistory.js';
 
-// "RPE 8 (expected 7, +1)", "RPE 7 (expected 7)", "RPE not rated" (Session 29). The expected value
-// is the same one the Log Ride ring and the "Feels harder than usual" alert use.
-const rpeText = (w) => {
-  if (w.rpe == null) return 'RPE not rated';
-  const expected = expectedRpe(w);
-  if (expected == null) return `RPE ${w.rpe}`;
-  const gap = w.rpe - expected;
-  return `RPE ${w.rpe} (expected ${expected}${gap === 0 ? '' : `, ${gap > 0 ? '+' : ''}${gap}`})`;
-};
-
-// "RPE vs expected, last 5 rated rides: +0.4 avg, 1 ride +2 or more" (fewer rides early on), or null
-// with no rated rides.
-const rpeSummaryLine = (history) => {
-  const gaps = recentRpeGaps(history);
-  if (gaps.length === 0) return null;
-  const avg = Math.round((gaps.reduce((sum, g) => sum + g.gap, 0) / gaps.length) * 10) / 10;
-  const big = gaps.filter(g => g.gap >= RPE_BIG_GAP).length;
-  const label = `last ${gaps.length} rated ${gaps.length === 1 ? 'ride' : 'rides'}`;
-  const bigText = big === 0 ? 'none' : `${big} ${big === 1 ? 'ride' : 'rides'}`;
-  return `RPE vs expected, ${label}: ${avg > 0 ? '+' : ''}${avg} avg, ${bigText} +${RPE_BIG_GAP} or more`;
-};
+// "RPE 8" or "RPE not rated". The expected RPE and gap were dropped in Session 32: the
+// Clean / Faded / Bailed result now says how the session went.
+const rpeText = (w) => (w.rpe == null ? 'RPE not rated' : `RPE ${w.rpe}`);
 
 // Whole days from today to the event date (negative once it has passed), or null when no
 // event date is set. Moved from App.jsx (getDaysUntilEvent) in V2 Phase 3.
@@ -185,6 +168,24 @@ const compactWork = (work) => {
   return even ? `${n}x${halfMinutes(mean)} @ ${pct}%` : `${plural(n, 'rep')}, ${halfMinutes(work.totalSec)} min @ ${pct}%`;
 };
 
+// "Plan 3x10 @ 90% (30 min) | Done 10, 10, 4 @ 90% (203W avg), 24 min | Faded (last clean 24)".
+const planLine = (e, ftp, ofFtp) => {
+  const plan = `Plan ${formatPlanned(e.planned, e.zone)} (${halfMinutes(e.plannedSec)} min)`;
+  let done;
+  if (!e.reps) done = 'Done: no interval data';
+  else if (e.reps.length === 0) done = 'Done: no reps at target';
+  else {
+    const work = { lengths: e.reps.map(r => r.seconds), totalSec: e.doneSec,
+      ratio: e.reps.reduce((s, r) => s + r.seconds * r.ratio, 0) / e.doneSec };
+    done = `Done ${describeWork(work, ftp, ofFtp).replace(/ in zone$/, '')}`;
+  }
+  const base = e.lastCleanSec != null ? `last clean ${halfMinutes(e.lastCleanSec)}` : 'no clean baseline yet';
+  const result = e.result
+    ? `${RESULT_LABEL[e.result]}${e.overridden ? ' (set by hand)' : ''} (${base})`
+    : 'Result unknown';
+  return `${plan} | ${done} | ${result}`;
+};
+
 // Every Monday-start week for the last `weeks` weeks, including weeks with no rides. The
 // current week is marked partial until its Sunday.
 const weeklyLoad = (history, today, weeks = WEEKLY_LOAD_WEEKS) => {
@@ -277,7 +278,14 @@ export const buildAnalysisText = ({ history, currentFTP, currentEftp, event, loa
     return `- ${shortDate(wk.start)}${partial}: ${wk.hours.toFixed(1)}h, ${wk.tss} TSS (${plural(wk.rides, 'ride')})`;
   });
 
-  const rpeLine = rpeSummaryLine(rides);
+  // --- Planned sets: Clean / Faded / Bailed per ride, worked out from the history each time ---
+  const resultsByZone = {};
+  const resultByRide = new Map();
+  ZONES_WITH_REPS.forEach(zoneId => {
+    const entries = resultHistory(rides, zoneId, ftpFor);
+    resultsByZone[zoneId] = entries;
+    entries.forEach(e => resultByRide.set(e.ride, e));
+  });
 
   // --- Recent rides ---
   const recentCutoff = toLocalDateStr(new Date(today.getTime() - RECENT_RIDES_DAYS * DAY_MS));
@@ -304,9 +312,11 @@ export const buildAnalysisText = ({ history, currentFTP, currentEftp, event, loa
       `TSS ${w.tss}${w.tssSource === 'hr' ? ' (from heart rate)' : ''}`,
       w.hrStats?.avg != null ? `avg HR ${Math.round(w.hrStats.avg)}` : null,
       rpeText(w),
-      indoor ? (w.completed === false ? 'did NOT finish all intervals' : 'completed') : null,
+      indoor && !resultByRide.has(w) ? (RESULT_LABEL[w.resultOverride] || (w.completed === false ? 'did NOT finish all intervals' : 'completed')) : null,
     ].filter(Boolean);
     const line = `- ${formatDateWithDay(w.date)}: ${parts.join(', ')}${w.notes ? ` (${w.notes})` : ''}`;
+    const planEntry = resultByRide.get(w);
+    if (planEntry) return [line, `  ${planLine(planEntry, rideFtp, ftpDiffers ? rideFtp : null)}`];
     const work = ZONES_WITH_REPS.includes(zone) ? inZoneWork(w, zone, rideFtp) : null;
     return work ? [line, `  Main set: ${describeWork(work, rideFtp, ftpDiffers ? rideFtp : null)}`] : [line];
   });
@@ -329,6 +339,20 @@ export const buildAnalysisText = ({ history, currentFTP, currentEftp, event, loa
       return `${shortDate(w.date)} ${work ? compactWork(work) : `none in zone${w.intervalData?.label ? ` (ride was ${w.intervalData.label})` : ''}`}`;
     });
     return `- ${z.name}: ${items.join(' → ')}`;
+  });
+
+  // --- Clean minutes per zone: the total the plan progresses from ---
+  const cleanLines = ZONES_WITH_REPS.filter(id => resultsByZone[id].length > 0).map(id => {
+    const entries = resultsByZone[id];
+    const name = getZoneName(id);
+    const lastCleanEntry = [...entries].reverse().find(e => e.result === 'clean');
+    const head = lastCleanEntry
+      ? `${halfMinutes(lastCleanEntry.plannedSec)} clean min (last clean ${shortDate(lastCleanEntry.ride.date)}, ${formatPlanned(lastCleanEntry.planned, id)})`
+      : 'no clean ride yet';
+    const last3 = entries.slice(-3).map(e => `${shortDate(e.ride.date)} ${e.result ? RESULT_LABEL[e.result] : 'no data'} ${e.doneSec != null ? halfMinutes(e.doneSec) : '?'}/${halfMinutes(e.plannedSec)}`);
+    const next = nextTotal(entries);
+    const nextText = next ? `; next ${halfMinutes(next.minutes * 60)} min${next.split ? ` (${next.split})` : ''}` : '';
+    return `- ${name}: ${head}; last 3: ${last3.join(', ')}${nextText}`;
   });
 
   // --- Time in zone, last 4 weeks, minutes; recovery (coasting) kept out of the shares ---
@@ -384,10 +408,13 @@ TrainerDay has no sweet-spot level; its "SS" workouts target this app's Sweet Sp
 ${weekLines.join('\n')}
 
 **Recent rides** (last ${RECENT_RIDES_DAYS} days)
-${recentLines.length > 0 ? recentLines.join('\n') : '- none'}${rpeLine ? `\n${rpeLine}` : ''}
+${recentLines.length > 0 ? recentLines.join('\n') : '- none'}
 
 **Interval progression** (in-zone reps only, last 3 per zone, oldest first)
-${progressionLines.join('\n')}
+${progressionLines.join('\n')}${cleanLines.length > 0 ? `
+
+**Clean minutes** (planned main sets: Clean = every rep at target, Faded = short but at least the last clean total, Bailed = below it; next total: clean +${NEXT_CLEAN_ADD_MIN}, faded repeats, bailed -${NEXT_BAILED_DROP_MIN} from last clean)
+${cleanLines.join('\n')}` : ''}
 
 **Time in zone** (last 4 weeks)
 ${zoneTimeLines.map(l => `- ${l}`).join('\n')}
