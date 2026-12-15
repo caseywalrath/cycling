@@ -452,7 +452,7 @@ CHANGELOG).
   "Zones at 240W, your FTP on this date." note — `[data-ride-ftp-note]` — when that isn't today's FTP); **heart-rate drift**
   (`aerobicDecoupling` + `decouplingBand`, steady rides only); **efficiency** (`efficiencyFactor`,
   "Higher over time = fitter").
-- **Workout Progression** (`WorkoutProgressionPage`): zone Chips, Work Minutes / Avg Watts
+- **Workout Progression** (`WorkoutProgressionPage`): zone Chips, Minutes / Watts / %FTP (avg work watts ÷ FTP on the ride's date, `ftpOnDate`) / Level (`workoutLevel`, 0–10 axis) / Longest (longest single work interval, min) (Session 37)
   SegmentedControl, trend chart, session list (tap → Ride page); header action **Re-scan**
   (ConfirmSheet first). No zone selected: the 5 most recent indoor workouts.
 - **Log Ride v2** (`LogRideSheet`, V2 Phase 4 rebuild): two entry modes for a new ride, chosen

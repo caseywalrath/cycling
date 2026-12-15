@@ -1,5 +1,10 @@
 # Changelog
 
+## Session 37 - More Workout Progression Chart Options (2026-12-15)
+
+- `src/screens/WorkoutProgressionPage.jsx`: the trend chart switch now has five options: Minutes, Watts, **%FTP** (average work watts as % of the FTP on that ride's date, so FTP changes don't skew it), **Level** (the ride's workout level on a fixed 0–10 axis; rides without one are skipped) and **Longest** (longest single work interval, in minutes).
+- Tooltip and axis labels follow the chosen option.
+
 ## Session 36 - Smarter Training Status (2026-12-15)
 
 ### What you'll see on your iPhone
