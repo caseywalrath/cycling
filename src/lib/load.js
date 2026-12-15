@@ -83,13 +83,16 @@ export const rampRate = (series) => {
   return Math.round((today.ctl - weekAgo.ctl) * 10) / 10;
 };
 
+// Days averaged for the training-status label (Session 36).
+export const STATUS_SMOOTH_DAYS = 4;
+
 // CTL (42-day), ATL (7-day) and TSB, plus 7/14-day TSS and the loads 14 days ago.
 // Moved verbatim from App.jsx (V2 Phase 3). `today` defaults to now, as before.
 // V2 Phase 3 adds atl14dAgo and tsb14dAgo (used for the Today tab's 14-day deltas);
 // every field that existed before is calculated exactly as it was.
 // V2 Phase 5: rebuilt on top of dailyLoadSeries() — same math, same output.
 export const calculateTrainingLoads = (history, now = new Date()) => {
-  if (history.length === 0) return { ctl: 0, atl: 0, tsb: 0, weeklyTSS: 0, prevWeeklyTSS: 0, twoWeekTSS: 0, ctl14dAgo: 0, atl14dAgo: 0, tsb14dAgo: 0 };
+  if (history.length === 0) return { ctl: 0, atl: 0, tsb: 0, weeklyTSS: 0, prevWeeklyTSS: 0, twoWeekTSS: 0, ctl14dAgo: 0, atl14dAgo: 0, tsb14dAgo: 0, statusCtl: 0, statusAtl: 0, statusTsb: 0 };
 
   const sorted = [...history].sort((a, b) => parseDateLocal(a.date) - parseDateLocal(b.date));
   const today = new Date(now);
@@ -118,6 +121,11 @@ export const calculateTrainingLoads = (history, now = new Date()) => {
     .filter(w => parseDateLocal(w.date) >= twoWeeksAgo)
     .reduce((sum, w) => sum + (w.tss || 0), 0);
 
+  // Session 36: the status label uses the average of the last STATUS_SMOOTH_DAYS days, so one
+  // big ride or one rest day doesn't flip it. The tiles still show today's values.
+  const recent = series.slice(-STATUS_SMOOTH_DAYS);
+  const avgOf = (key) => recent.reduce((sum, e) => sum + e[key], 0) / recent.length;
+
   return {
     ctl: Math.round(last.ctl),
     atl: Math.round(last.atl),
@@ -127,12 +135,16 @@ export const calculateTrainingLoads = (history, now = new Date()) => {
     ctl14dAgo: Math.round(rawCtl14dAgo),
     atl14dAgo: Math.round(rawAtl14dAgo),
     tsb14dAgo: Math.round(rawCtl14dAgo - rawAtl14dAgo),
+    statusCtl: Math.round(avgOf('ctl') * 10) / 10,
+    statusAtl: Math.round(avgOf('atl') * 10) / 10,
+    statusTsb: Math.round(avgOf('tsb') * 10) / 10,
   };
 };
 
 // Training status from TSB% with a low-fitness override and transition detection.
 // Moved verbatim from App.jsx (V2 Phase 3). The old getTSBStatus(), which disagreed with
 // this (e.g. "Fresh" next to "Transition"), was deleted; this is the one status now.
+// Session 36: callers pass loads.statusCtl/statusAtl/statusTsb (4-day averages), not today's values.
 export const getTrainingStatus = (ctl, atl, tsb, ctl14dAgo) => {
   // Low fitness override: CTL < 35 makes TSB% erratic
   if (ctl < 35) {

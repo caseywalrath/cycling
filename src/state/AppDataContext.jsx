@@ -9,6 +9,7 @@ import {
   applyDecay, advanceLastWorked, calculateNewLevel, workoutLevelFromStructure, trickleFor,
   recalculateLevelsFromHistory, LEVEL_AT_REFERENCE,
 } from '../lib/progression.js';
+import { trainingResponse } from '../lib/response.js';
 import { calculateTSS as tssFor, calculateIF as ifFor, calculateTrainingLoads, getTrainingStatus, estimateLthr, hrTss, dailyLoadSeries, rampRate as computeRampRate } from '../lib/load.js';
 import { buildAnalysisText } from '../lib/summary.js';
 import { cleanPlanned, RESULTS, resultForDraft, completedFromResult } from '../lib/plannedSet.js';
@@ -193,8 +194,13 @@ export function AppDataProvider({ children }) {
 
   const loads = useMemo(() => calculateTrainingLoads(history), [history, todayKey]);
   const trainingStatus = useMemo(
-    () => getTrainingStatus(loads.ctl, loads.atl, loads.tsb, loads.ctl14dAgo),
+    () => getTrainingStatus(loads.statusCtl ?? loads.ctl, loads.statusAtl ?? loads.atl, loads.statusTsb ?? loads.tsb, loads.ctl14dAgo),
     [loads]
+  );
+  // Session 36: how the rider is coping with the load (RPE, efficiency, HR drift).
+  const trainingResponseInfo = useMemo(
+    () => trainingResponse(history, trainingStatus.label, new Date()),
+    [history, trainingStatus.label, todayKey]
   );
 
   // V2 Phase 6: shared inputs for the Progress tab's charts and alerts, memoised so the
@@ -1236,7 +1242,7 @@ export function AppDataProvider({ children }) {
     // Log Ride form
     formData, setFormData, editingRide, pendingFitDetail, setPendingFitDetail,
     // derived
-    effectiveLevels, eftpTimeline, currentEftp, loads, trainingStatus,
+    effectiveLevels, eftpTimeline, currentEftp, loads, trainingStatus, trainingResponseInfo,
     fitnessSeries, rampRate, bestCurves, rideRecords, maxHrObserved,
     calculateTSS, calculateIF, ftpOn,
     // actions

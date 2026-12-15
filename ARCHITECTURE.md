@@ -288,6 +288,17 @@ Every screen uses the UI kit; later phases must too, rather than hand-rolling st
    when CTL ≥ 35), then three `StatTile`s — Fitness (CTL), Fatigue (ATL), Form (TSB, signed) —
    each with its change over 14 days (`ctl14dAgo`, `atl14dAgo`, `tsb14dAgo`). The old
    `getTSBStatus` (which could say "Fresh" next to "Transition") is deleted.
+   Session 36: the pill uses the **4-day average** of CTL/ATL/TSB (`loads.statusCtl/statusAtl/
+   statusTsb`, `STATUS_SMOOTH_DAYS` in `lib/load.js`) so one ride or rest day doesn't flip it; the
+   tiles still show today. Below it, a **Response** section (`data-training-response`,
+   `trainingResponse` in `lib/response.js`, exposed as `trainingResponseInfo`): up to three
+   signals, each +1 / 0 / −1 — *Effort* (mean RPE minus `expectedRpe` over the last ≤5 rated rides
+   in 21 days, needs 3; ≥ +1 strain, ≤ −0.5 good), *Efficiency* (median `efficiencyFactor`, last
+   28 days vs days 29–84, ≥2 rides each; ±3%), *HR drift* (median `aerobicDecoupling`, last 42
+   days; <5% good, >8% strain). Sum > 0 "Responding well", < 0 "Showing strain", 0 "Holding
+   steady"; one advice sentence combines that with whether the load label is heavy (Optimal,
+   High Risk, Building, Building (Heavy Load)). No signals → a "not enough data yet" line. Copy
+   for Claude adds a `Response:` line under the status line.
 3. **Alerts** (`buildAlerts(state, derived, today)` in `lib/alerts.js`; only when present):
    - *eFTP above FTP* (`currentEftp.value ≥ FTP + 10` and above `eftpPromptedValue`):
      **Update FTP** (stores the value, opens `#/settings/profile?ftp=<eFTP>`) / **Dismiss**
@@ -361,7 +372,12 @@ marks the tab for that check's timing measurement (a `useEffect` records
 2. **Fitness** (`FitnessChart.jsx`): Fitness (CTL, blue) and Fatigue (ATL, orange) as lines,
    Form (TSB) as bars around a zero reference line (green above/red below) — one shared y-axis,
    since all three are the same TSS-point units. `SegmentedControl` for 90d/180d/1y (default
-   180d); the header shows the ramp rate ("+4.2 fitness/week").
+   180d); the header shows the ramp rate ("+4.2 fitness/week"). 90d is daily. 180d and 1y use
+   weekly points (`toWeeklyPoints`: 7-day groups counted back from today; Fitness/Fatigue = the
+   week's last day, Form = the week's average; tooltip "Week of …", "Avg form"), month-name x-axis
+   ticks (every other month at 1y; January shows the year, "Jan '27"), a thicker Fitness line
+   drawn on top, and a thinner, faded Fatigue line. Tapping "Fatigue (ATL)" in the legend hides
+   or shows that line (and its tooltip row) at any range.
 3. **Training volume** (`TrainingCharts.jsx`): `SegmentedControl` Hours · TSS · Elevation ·
    **Zones**. Hours/TSS/Elevation are the original Phase-3 charts, unchanged. **Zones** (V2 Phase
    6) is a 12-week Monday-start stacked bar of time-in-zone minutes (`weeklyTimeInZones`, rides
@@ -436,7 +452,7 @@ CHANGELOG).
   "Zones at 240W, your FTP on this date." note — `[data-ride-ftp-note]` — when that isn't today's FTP); **heart-rate drift**
   (`aerobicDecoupling` + `decouplingBand`, steady rides only); **efficiency** (`efficiencyFactor`,
   "Higher over time = fitter").
-- **Workout Progression** (`WorkoutProgressionPage`): zone Chips, Work Minutes / Avg Watts
+- **Workout Progression** (`WorkoutProgressionPage`): zone Chips, Minutes / Watts / %FTP (avg work watts ÷ FTP on the ride's date, `ftpOnDate`) / Level (`workoutLevel`, 0–10 axis) / Longest (longest single work interval, min) (Session 37)
   SegmentedControl, trend chart, session list (tap → Ride page); header action **Re-scan**
   (ConfirmSheet first). No zone selected: the 5 most recent indoor workouts.
 - **Log Ride v2** (`LogRideSheet`, V2 Phase 4 rebuild): two entry modes for a new ride, chosen
@@ -834,6 +850,7 @@ Single localStorage key (`STORAGE_KEY`) stores all app data in one JSON object:
 |----------|-------|---------|
 | `calculateTSS(np, minutes, ftp)` | `lib/load.js` | Training Stress Score from NP and duration |
 | `calculateTrainingLoads(history)` | `lib/load.js` | CTL, ATL, TSB (+ 14-day-ago values) |
+| `trainingResponse(history, statusLabel, now)` | `lib/response.js` | Session 36: Response verdict + advice from RPE, efficiency and HR-drift signals |
 | `getTrainingStatus(...)` | `lib/load.js` | The one training status (TSB% zones, low-fitness override, transition detection) |
 | `workoutLevelFromStructure()` | `lib/progression.js` | V2 Phase 7: workout level (1–10) from a ride's intervals, or endurance duration at IF |
 | `calculateNewLevel()` | `lib/progression.js` | V2 Phase 7: level step toward the workout level, scaled by RPE vs expected |

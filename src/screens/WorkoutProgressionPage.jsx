@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { ZONES, getZoneName } from '../lib/zones.js';
 import { parseDateLocal, formatDateWithDay } from '../lib/dates.js';
+import { ftpOnDate } from '../lib/ftpHistory.js';
 import { useAppData } from '../state/AppDataContext.jsx';
 import { navigate } from '../state/useHashRoute.js';
 import { Page, Button, Chip, SegmentedControl, useConfirm, useToast } from '../components/ui/index.js';
@@ -11,10 +12,10 @@ import { Page, Button, Chip, SegmentedControl, useConfirm, useToast } from '../c
 // The old Workout Progression modal as a Page (V2 Phase 3); content unchanged. Zone tabs are
 // Chips, the metric toggle is a SegmentedControl, and Re-scan asks with a ConfirmSheet.
 export default function WorkoutProgressionPage({ zone }) {
-  const { history, redetectCandidates, redetectAll } = useAppData();
+  const { history, redetectCandidates, redetectAll, ftpHistory, currentFTP } = useAppData();
   const confirm = useConfirm();
   const toast = useToast();
-  const [progressionMetric, setProgressionMetric] = useState('minutes'); // 'minutes' | 'watts'
+  const [progressionMetric, setProgressionMetric] = useState('minutes'); // 'minutes' | 'watts' | 'pctFtp' | 'level' | 'longest'
   const progressionCategory = ZONES.some(z => z.id === zone) ? zone : null;
   const setProgressionCategory = (id) => navigate(`#/progress/zone/${id}`, { replace: true });
   const openRide = (id) => navigate(`#/ride/${id}`);
@@ -61,15 +62,36 @@ export default function WorkoutProgressionPage({ zone }) {
     return Math.round(sets.reduce((s, x) => s + x.avgWatts * x.reps * x.workSeconds, 0) / totalSec);
   };
 
+  // Average work watts as % of the FTP on the ride's own date (so FTP changes don't skew it).
+  const pctOfFtp = (w) => {
+    const ftp = ftpOnDate(ftpHistory, w.date, currentFTP);
+    const watts = avgWatts(w);
+    return ftp > 0 && watts > 0 ? Math.round((watts / ftp) * 100) : null;
+  };
+  // Longest single work interval in the ride, in minutes.
+  const longestEffortMin = (w) => w.intervalData.sets.reduce((m, x) => Math.max(m, x.workSeconds || 0), 0) / 60;
+
   const trendData = sessionsAsc.map(w => {
     const [, m, d] = w.date.split('-').map(Number);
     return {
       dateLabel: `${m}/${d}`,
       minutes: Math.round(workMinutes(w) * 10) / 10,
       watts: avgWatts(w),
+      pctFtp: pctOfFtp(w),
+      level: w.workoutLevel != null && Number.isFinite(Number(w.workoutLevel)) ? Math.round(Number(w.workoutLevel) * 10) / 10 : null,
+      longest: Math.round(longestEffortMin(w) * 10) / 10,
       label: w.intervalData.label,
     };
   });
+
+  const METRICS = {
+    minutes: { label: 'Minutes', fmt: (v) => `${v} min`, tick: (v) => `${v}m` },
+    watts: { label: 'Watts', fmt: (v) => `${v}W`, tick: (v) => `${v}W` },
+    pctFtp: { label: '%FTP', fmt: (v) => `${v}% of FTP`, tick: (v) => `${v}%` },
+    level: { label: 'Level', fmt: (v) => `Level ${v}`, tick: (v) => `${v}` },
+    longest: { label: 'Longest', fmt: (v) => `${v} min longest effort`, tick: (v) => `${v}m` },
+  };
+  const metric = METRICS[progressionMetric] || METRICS.minutes;
 
   const TrendTooltip = ({ active, payload }) => {
     if (active && payload && payload.length) {
@@ -78,7 +100,7 @@ export default function WorkoutProgressionPage({ zone }) {
         <div className="bg-gray-900 border border-gray-700 rounded px-3 py-2 text-sm">
           <p className="text-gray-300 mb-1">{data.dateLabel}</p>
           <p className="font-bold" style={{ color: activeZone?.color }}>
-            {progressionMetric === 'minutes' ? `${data.minutes} min` : `${data.watts}W`}
+            {data[progressionMetric] == null ? 'No data' : metric.fmt(data[progressionMetric])}
           </p>
           <p className="text-gray-500 text-xs font-mono">{data.label}</p>
         </div>
@@ -154,7 +176,7 @@ export default function WorkoutProgressionPage({ zone }) {
               <SegmentedControl
                 ariaLabel="Trend metric"
                 className="mb-3"
-                options={[{ value: 'minutes', label: 'Work Minutes' }, { value: 'watts', label: 'Avg Watts' }]}
+                options={Object.entries(METRICS).map(([value, m]) => ({ value, label: m.label }))}
                 value={progressionMetric}
                 onChange={setProgressionMetric}
               />
@@ -171,13 +193,16 @@ export default function WorkoutProgressionPage({ zone }) {
                   <YAxis
                     stroke="#9CA3AF"
                     style={{ fontSize: '12px' }}
-                    tickFormatter={(v) => progressionMetric === 'minutes' ? `${v}m` : `${v}W`}
-                    width={45}
+                    tickFormatter={metric.tick}
+                    domain={progressionMetric === 'level' ? [0, 10] : ['auto', 'auto']}
+                    ticks={progressionMetric === 'level' ? [0, 2, 4, 6, 8, 10] : undefined}
+                    width={progressionMetric === 'pctFtp' ? 52 : 45}
                   />
                   <Tooltip content={<TrendTooltip />} />
                   <Area
                     type="monotone"
                     dataKey={progressionMetric}
+                    connectNulls
                     stroke={activeZone?.color}
                     strokeWidth={2}
                     fillOpacity={1}
