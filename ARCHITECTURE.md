@@ -361,7 +361,12 @@ marks the tab for that check's timing measurement (a `useEffect` records
 2. **Fitness** (`FitnessChart.jsx`): Fitness (CTL, blue) and Fatigue (ATL, orange) as lines,
    Form (TSB) as bars around a zero reference line (green above/red below) — one shared y-axis,
    since all three are the same TSS-point units. `SegmentedControl` for 90d/180d/1y (default
-   180d); the header shows the ramp rate ("+4.2 fitness/week").
+   180d); the header shows the ramp rate ("+4.2 fitness/week"). 90d is daily. 180d and 1y use
+   weekly points (`toWeeklyPoints`: 7-day groups counted back from today; Fitness/Fatigue = the
+   week's last day, Form = the week's average; tooltip "Week of …", "Avg form"), month-name x-axis
+   ticks (every other month at 1y; January shows the year, "Jan '27"), a thicker Fitness line
+   drawn on top, and a thinner, faded Fatigue line. Tapping "Fatigue (ATL)" in the legend hides
+   or shows that line (and its tooltip row) at any range.
 3. **Training volume** (`TrainingCharts.jsx`): `SegmentedControl` Hours · TSS · Elevation ·
    **Zones**. Hours/TSS/Elevation are the original Phase-3 charts, unchanged. **Zones** (V2 Phase
    6) is a 12-week Monday-start stacked bar of time-in-zone minutes (`weeklyTimeInZones`, rides

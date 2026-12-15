@@ -1,5 +1,17 @@
 # Changelog
 
+## Session 35 - Easier-to-Read Fitness Chart on Long Ranges (2026-12-15)
+
+### What you'll see on your iPhone
+- **180d and 1y show one point per week** instead of one per day. Form (TSB) becomes about 26 or 52 bars you can tell apart, instead of a solid red and green band, and the lines are smoother. Tapping shows "Week of Mar 4" with the week's Fitness, Fatigue and average Form.
+- **Fitness stands out.** On 180d and 1y the blue Fitness line is thicker and drawn on top, and the orange Fatigue line is thinner and faded.
+- **Hide Fatigue.** Tap "Fatigue (ATL)" above the chart to hide that line; tap again to bring it back. Works on every range.
+- **Month labels.** 180d and 1y label the bottom with month names (every other month on 1y). January shows the year ("Jan '27").
+- 90d is unchanged: daily points and dates.
+
+### Under the hood
+- `src/components/FitnessChart.jsx`: `toWeeklyPoints`, month ticks, Fatigue toggle. New `src/components/FitnessChart.test.js`. Checked with phone-size screenshots at 90d, 180d and 1y.
+
 ## Session 34 - Expected Effort Scaled to the Workout (2026-12-15)
 
 ### What you'll see on your iPhone
