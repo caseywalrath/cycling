@@ -4,6 +4,7 @@ import { timeInZones, aerobicDecoupling } from './analysis.js';
 import { resultHistory, nextTotal, formatPlanned, RESULT_LABEL, NEXT_CLEAN_ADD_MIN, NEXT_BAILED_DROP_MIN } from './plannedSet.js';
 import { workReps, rideFtpAtTime, ZONE_SET_TOLERANCE } from './progression.js';
 import { getTrainingStatus, estimateLthr } from './load.js';
+import { trainingResponse } from './response.js';
 import { EFTP_20MIN_FACTOR } from './eftp.js';
 import { ftpOnDate, describeFtpHistory } from './ftpHistory.js';
 
@@ -236,7 +237,7 @@ export const buildAnalysisText = ({ history, currentFTP, currentEftp, event, loa
   const ftpFor = (w) => ftpOnDate(ftpHistory, w.date, currentFTP);
   const todayStr = toLocalDateStr(today);
   const daysToEvent = getDaysUntilEvent(event, now);
-  const status = getTrainingStatus(loads.ctl, loads.atl, loads.tsb, loads.ctl14dAgo);
+  const status = getTrainingStatus(loads.statusCtl ?? loads.ctl, loads.statusAtl ?? loads.atl, loads.statusTsb ?? loads.tsb, loads.ctl14dAgo);
   const rides = history.filter(w => w.date);
   const newestFirst = [...rides].sort((a, b) => b.date.localeCompare(a.date));
   const signed = (n) => `${n >= 0 ? '+' : ''}${n}`;
@@ -245,6 +246,10 @@ export const buildAnalysisText = ({ history, currentFTP, currentEftp, event, loa
   const lastRide = newestFirst[0] || null;
   const lastHard = newestFirst.find(isHardRide) || null;
   const sinceText = (w) => (w ? `${daysAgoText(daysSince(w.date, today))} (${shortDate(w.date)})` : 'none on record');
+  const response = trainingResponse(history, status.label, now);
+  const responseLine = response
+    ? `\nResponse: ${response.label} (${response.signals.map(x => `${x.label}: ${x.text}`).join('; ')})`
+    : '';
   const statusLine = `Status: ${status.label} | CTL ${loads.ctl} | ATL ${loads.atl} | TSB ${signed(loads.tsb)}${rampRate != null ? ` | Ramp ${signed(rampRate)}/wk` : ''} | 7-day TSS ${loads.weeklyTSS}`;
   const sinceLine = `Last ride: ${sinceText(lastRide)} | Last hard ride (sweet spot or above, or IF ${HARD_IF}+): ${sinceText(lastHard)}`;
 
@@ -391,7 +396,7 @@ export const buildAnalysisText = ({ history, currentFTP, currentEftp, event, loa
     : 'n/a (no steady 60+ min rides with heart rate and power)';
 
   return `## Training Status - ${formatDateWithDay(todayStr)}
-${statusLine}
+${statusLine}${responseLine}
 ${sinceLine}
 
 **Athlete**

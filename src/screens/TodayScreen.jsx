@@ -73,7 +73,7 @@ function AlertRow({ alert, onAction }) {
 
 export default function TodayScreen() {
   const {
-    history, currentFTP, userProfile, currentEftp, loads, trainingStatus, event,
+    history, currentFTP, userProfile, currentEftp, loads, trainingStatus, trainingResponseInfo, event,
     eftpPromptedValue, resolveEftpAlert, maxhrPromptedValue, resolveMaxHrAlert,
     alertDismissals, dismissAlert, buildCopyText,
   } = useAppData();
@@ -171,11 +171,39 @@ export default function TodayScreen() {
           </span>
         </div>
         <p className="text-base text-gray-300">{trainingStatus.description}</p>
-        {loads.ctl >= 35 && (
+        {loads.statusCtl >= 35 && (
           <p className="text-xs text-gray-500 mt-1 tabular-nums">
-            Form is {((loads.tsb / loads.ctl) * 100).toFixed(0)}% of fitness (TSB%)
+            Form is {((loads.statusTsb / loads.statusCtl) * 100).toFixed(0)}% of fitness (TSB%), 4-day average
           </p>
         )}
+        <div data-training-response className="mt-3 pt-3 border-t border-gray-700">
+          {trainingResponseInfo ? (
+            <>
+              <div className="flex items-center gap-2 flex-wrap mb-1">
+                <span className="text-sm text-gray-400">Response</span>
+                <span
+                  className="inline-block px-3 py-0.5 rounded-full text-sm font-semibold"
+                  style={{ backgroundColor: trainingResponseInfo.color + '22', color: trainingResponseInfo.color, border: `1px solid ${trainingResponseInfo.color}44` }}
+                >
+                  {trainingResponseInfo.label}
+                </span>
+              </div>
+              <p className="text-base text-gray-300">{trainingResponseInfo.advice}</p>
+              <ul className="mt-1 space-y-0.5">
+                {trainingResponseInfo.signals.map(sig => (
+                  <li key={sig.id} className="text-xs text-gray-400 flex gap-1.5">
+                    <span aria-hidden="true" style={{ color: sig.score > 0 ? '#22C55E' : sig.score < 0 ? '#F97316' : '#9CA3AF' }}>●</span>
+                    <span><span className="text-gray-300">{sig.label}:</span> {sig.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="text-xs text-gray-500">
+              Response: not enough data yet. Rate your rides, and import rides with power and heart rate, to see how you're coping with the load.
+            </p>
+          )}
+        </div>
         <div className="grid grid-cols-3 gap-2 mt-3">
           <StatTile data-stat="ctl" label="Fitness" sublabel="CTL" value={loads.ctl} valueColor="#60A5FA"
             delta={loads.ctl - loads.ctl14dAgo} deltaLabel="14d" />

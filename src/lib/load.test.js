@@ -53,6 +53,16 @@ describe('dailyLoadSeries vs calculateTrainingLoads', () => {
     expect(Math.round(last.ctl - last.atl)).toBe(loads.tsb);
   });
 
+  it('status fields are the 4-day average of the series (Session 36)', () => {
+    const history = buildHistory();
+    const today = new Date(2026, 7, 30, 12, 0, 0);
+    const series = dailyLoadSeries(history, today).slice(-4);
+    const loads = calculateTrainingLoads(history, today);
+    const avg = (k) => Math.round((series.reduce((s, e) => s + e[k], 0) / 4) * 10) / 10;
+    expect(loads.statusCtl).toBe(avg('ctl'));
+    expect(loads.statusTsb).toBe(avg('tsb'));
+  });
+
   it('covers every calendar day from the first ride to today', () => {
     const history = buildHistory();
     const today = new Date(2026, 7, 30, 12, 0, 0);

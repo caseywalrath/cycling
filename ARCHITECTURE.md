@@ -288,6 +288,17 @@ Every screen uses the UI kit; later phases must too, rather than hand-rolling st
    when CTL ≥ 35), then three `StatTile`s — Fitness (CTL), Fatigue (ATL), Form (TSB, signed) —
    each with its change over 14 days (`ctl14dAgo`, `atl14dAgo`, `tsb14dAgo`). The old
    `getTSBStatus` (which could say "Fresh" next to "Transition") is deleted.
+   Session 36: the pill uses the **4-day average** of CTL/ATL/TSB (`loads.statusCtl/statusAtl/
+   statusTsb`, `STATUS_SMOOTH_DAYS` in `lib/load.js`) so one ride or rest day doesn't flip it; the
+   tiles still show today. Below it, a **Response** section (`data-training-response`,
+   `trainingResponse` in `lib/response.js`, exposed as `trainingResponseInfo`): up to three
+   signals, each +1 / 0 / −1 — *Effort* (mean RPE minus `expectedRpe` over the last ≤5 rated rides
+   in 21 days, needs 3; ≥ +1 strain, ≤ −0.5 good), *Efficiency* (median `efficiencyFactor`, last
+   28 days vs days 29–84, ≥2 rides each; ±3%), *HR drift* (median `aerobicDecoupling`, last 42
+   days; <5% good, >8% strain). Sum > 0 "Responding well", < 0 "Showing strain", 0 "Holding
+   steady"; one advice sentence combines that with whether the load label is heavy (Optimal,
+   High Risk, Building, Building (Heavy Load)). No signals → a "not enough data yet" line. Copy
+   for Claude adds a `Response:` line under the status line.
 3. **Alerts** (`buildAlerts(state, derived, today)` in `lib/alerts.js`; only when present):
    - *eFTP above FTP* (`currentEftp.value ≥ FTP + 10` and above `eftpPromptedValue`):
      **Update FTP** (stores the value, opens `#/settings/profile?ftp=<eFTP>`) / **Dismiss**
@@ -839,6 +850,7 @@ Single localStorage key (`STORAGE_KEY`) stores all app data in one JSON object:
 |----------|-------|---------|
 | `calculateTSS(np, minutes, ftp)` | `lib/load.js` | Training Stress Score from NP and duration |
 | `calculateTrainingLoads(history)` | `lib/load.js` | CTL, ATL, TSB (+ 14-day-ago values) |
+| `trainingResponse(history, statusLabel, now)` | `lib/response.js` | Session 36: Response verdict + advice from RPE, efficiency and HR-drift signals |
 | `getTrainingStatus(...)` | `lib/load.js` | The one training status (TSB% zones, low-fitness override, transition detection) |
 | `workoutLevelFromStructure()` | `lib/progression.js` | V2 Phase 7: workout level (1–10) from a ride's intervals, or endurance duration at IF |
 | `calculateNewLevel()` | `lib/progression.js` | V2 Phase 7: level step toward the workout level, scaled by RPE vs expected |

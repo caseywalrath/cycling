@@ -1,5 +1,20 @@
 # Changelog
 
+## Session 36 - Smarter Training Status (2026-12-15)
+
+### What you'll see on your iPhone
+- **Steadier status label.** The Training status pill now goes by the last 4 days, not just today, so one big ride or one rest day no longer flips it between Grey Zone and Optimal. The three number tiles still show today. The TSB% line says "4-day average".
+- **New "Response" section** under the status: how your body is coping with the load, not just how much you rode. It checks up to three things:
+  - **Effort:** your last 5 ratings (within 3 weeks) vs what each ride should have felt like. 1+ point harder on average is a strain sign; half a point easier is a good sign.
+  - **Efficiency:** power per heartbeat on easy steady rides, last 4 weeks vs the 8 weeks before. Up 3%+ is good; down 3%+ is a strain sign.
+  - **HR drift:** heart-rate drift on long steady rides in the last 6 weeks. Under 5% good, over 8% a strain sign.
+- The verdict is **Responding well**, **Holding steady** or **Showing strain**, with one sentence of advice that depends on your load. Heavy load + strain: "an easier day or two would help". Fresh + responding: "a good time for a hard session". Strain without heavy load: "could be sleep, heat, illness or life stress".
+- With too little data (unrated rides, no heart rate) it says so and what to do.
+- Copy for Claude includes a `Response:` line.
+
+### Under the hood
+- `src/lib/load.js`: `statusCtl/statusAtl/statusTsb`, `STATUS_SMOOTH_DAYS`. New `src/lib/response.js` + `response.test.js`. `src/state/AppDataContext.jsx`, `src/lib/summary.js`, `src/screens/TodayScreen.jsx`. 203 tests pass; build passes; phone-size screenshot checked.
+
 ## Session 35 - Easier-to-Read Fitness Chart on Long Ranges (2026-12-15)
 
 ### What you'll see on your iPhone
