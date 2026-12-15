@@ -1,5 +1,21 @@
 # Changelog
 
+## Session 34 - Expected Effort Scaled to the Workout (2026-12-15)
+
+### What you'll see on your iPhone
+- **Honest ratings on hard workouts no longer cost you progress.** Before, a ride was judged against one fixed effort per zone (Sweet Spot 6, Endurance 4, ...), however hard the workout was. Now the effort the app expects goes up half a point for each workout level above 5 (and down below 5). A 3x20 @ 92% Sweet Spot (level ~8.2) now expects about 7.6, so rating it an 8 gets the full gain.
+- **Long rides.** Endurance now starts at 3 for an 80-minute easy ride and rises with the workout level, which already grows with duration: a 5-hour ride expects about 4.7. Interval rides of 2+ hours add 1, and 3.5+ hours add 2, while the expectation is 6 or less (warm-up and filler make a long session feel harder).
+- Examples, starting level → new level: SS 3x20 @ 92% rated 8, 6 → 7.1 (was 6.44). 5 h endurance rated 6, 5 → 6.19 (was 5.68). 3 h ride with 2x30 tempo rated 7, 4 → 5.2 (was 4.48). An easy 2 h ride rated 4 gains a little less (5.35, was 5.5), because 4 is above what it should feel like.
+
+### Not changed
+- **Your current levels.** Only new rides use the new rule. To re-run past rides with it, use Settings → Recalculate levels (it shows a preview first, and can be undone).
+- The ringed number, Ride page card and "Feels harder" alert still use their own whole-number rule.
+- Unrated rides still count as "exactly as expected".
+
+### Under the hood
+- `src/lib/progression.js`: new `progressionExpectedRpe`, `RPE_PER_LEVEL`, `PROGRESSION_BASE_RPE`; `calculateNewLevel` takes the ride's minutes; the replay passes `ride.duration`. `src/state/AppDataContext.jsx` passes the duration.
+- 193 unit tests pass (was 188). `tools/v2-check.mjs`: no differences vs baseline. `tools/rpe-check.mjs`: one failure, "export: one summary line", which has been out of date since Session 32 removed that line.
+
 ## Session 33 - Ride Names from TrainerDay Files (2026-12-03)
 
 ### What you'll see on your iPhone

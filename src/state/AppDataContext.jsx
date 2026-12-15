@@ -539,7 +539,7 @@ export function AppDataProvider({ children }) {
         // Recalculate progression for the newly assigned zone using effective (decayed) level
         ({ workoutLevel, workoutLevelSource } = resolveWorkoutLevel(zone));
         previousLevel = effectiveLevels[zone];
-        newLevel = calculateNewLevel(previousLevel, workoutLevel, formData.rpe, completed, zone);
+        newLevel = calculateNewLevel(previousLevel, workoutLevel, formData.rpe, completed, zone, duration);
         change = newLevel - previousLevel;
       }
 
@@ -608,7 +608,7 @@ export function AppDataProvider({ children }) {
       // Use effectiveLevels (decay-adjusted) as the starting point for progression
       const currentLevel = affectsProgression ? effectiveLevels[zone] : null;
       const newLevel = affectsProgression
-        ? calculateNewLevel(currentLevel, workoutLevel, formData.rpe, completed, zone)
+        ? calculateNewLevel(currentLevel, workoutLevel, formData.rpe, completed, zone, duration)
         : null;
       const primaryChange = affectsProgression ? newLevel - currentLevel : 0;
 

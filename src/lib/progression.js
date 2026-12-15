@@ -237,8 +237,34 @@ export const MAINTENANCE_GAIN = 0.1;
 // Not completed and L ≤ current: level drops by this much (unchanged from the old rule).
 export const INCOMPLETE_PENALTY = 0.5;
 
-// New level after a ride. `zone` picks the expected RPE (ZONE_EXPECTED_RPE); the only ceiling is 10.
-export const calculateNewLevel = (currentLevel, workoutLevel, rpe, completed, zone) => {
+// Session 33: the RPE a rider should report for THIS workout, used only by progression.
+// ZONE_EXPECTED_RPE is what a reference (level 5) session in the zone feels like; every workout
+// level above or below 5 adds or removes RPE_PER_LEVEL. Endurance starts at 3 here (an 80 min
+// easy ride is "moderate" at most on CR10) and needs no duration bump, because its workout level
+// already grows with duration. Other zones get the same long-ride bump as the ring
+// (+1 from 2 h, +2 from 3.5 h, only while the expectation is 6 or less): warm-ups and filler
+// around the intervals make a long session feel harder than the main set alone.
+// Not rounded; clamped to 1–10.
+export const RPE_PER_LEVEL = 0.5;
+export const PROGRESSION_BASE_RPE = { ...ZONE_EXPECTED_RPE, endurance: 3 };
+export const PROGRESSION_LONG_RIDE_MINUTES = 120;
+export const PROGRESSION_VERY_LONG_RIDE_MINUTES = 210;
+const PROGRESSION_BUMP_MAX = 6;
+
+export const progressionExpectedRpe = (zone, workoutLevel, minutes = 0) => {
+  const base = PROGRESSION_BASE_RPE[zone] ?? 6;
+  const L = workoutLevel != null && Number.isFinite(Number(workoutLevel)) ? Number(workoutLevel) : LEVEL_AT_REFERENCE;
+  let expected = base + RPE_PER_LEVEL * (L - LEVEL_AT_REFERENCE);
+  const m = Number(minutes) || 0;
+  if (zone !== 'endurance' && expected <= PROGRESSION_BUMP_MAX) {
+    expected += m >= PROGRESSION_VERY_LONG_RIDE_MINUTES ? 2 : m >= PROGRESSION_LONG_RIDE_MINUTES ? 1 : 0;
+  }
+  return Math.min(10, Math.max(1, expected));
+};
+
+// New level after a ride. The expected RPE comes from the zone, the workout level and the ride's
+// length (progressionExpectedRpe, Session 33); the only ceiling is 10.
+export const calculateNewLevel = (currentLevel, workoutLevel, rpe, completed, zone, minutes = 0) => {
   const P = Number(currentLevel) || 1;
   const L = Number(workoutLevel);
   if (!Number.isFinite(L)) return P;
@@ -247,7 +273,7 @@ export const calculateNewLevel = (currentLevel, workoutLevel, rpe, completed, zo
     return L <= P ? Math.max(1, P - INCOMPLETE_PENALTY) : P;
   }
 
-  const expected = ZONE_EXPECTED_RPE[zone] ?? 6;
+  const expected = progressionExpectedRpe(zone, L, minutes);
   const over = Math.max(0, Math.round((Number(rpe) || expected) - expected));
   const fraction = GAP_FRACTION_BY_RPE_OVER[Math.min(over, GAP_FRACTION_BY_RPE_OVER.length - 1)];
 
@@ -309,7 +335,7 @@ export const recalculateLevelsFromHistory = (history, fallbackFtp, ftpHistory = 
       if (L == null) { L = LEVEL_AT_REFERENCE; counts.typical++; } else counts.scored++;
     }
     const before = effective[ride.zone];
-    const after = calculateNewLevel(before, L, ride.rpe, ride.completed !== false, ride.zone);
+    const after = calculateNewLevel(before, L, ride.rpe, ride.completed !== false, ride.zone, ride.duration);
     levels[ride.zone] = after;
     trickleFor(ride.zone, after - before, after, effective).forEach(({ zone, amount }) => {
       levels[zone] = Math.min(10, levels[zone] + amount);

@@ -512,9 +512,16 @@ unclassified, or nothing scoreable):
 | VO2max | 5x4 @ 111% | 5x3 @ 113% ≈ 3.9 · 5x5 @ 110% ≈ 5.9 |
 | Anaerobic | 8x1 @ 130% | — |
 
-**Level step — `calculateNewLevel(P, L, rpe, completed, zone)`**:
-- Completed and L > P: move a share of the gap toward L — 50% at or below the zone's expected
-  RPE, then 35% / 20% / 10% for 1 / 2 / 3+ points above — capped at +2 per ride.
+**Expected RPE for progression — `progressionExpectedRpe(zone, L, minutes)`** (Session 34):
+`base + 0.5·(L − 5)`, where base = `ZONE_EXPECTED_RPE` except Endurance 3 (`PROGRESSION_BASE_RPE`).
+Interval zones (not Endurance, whose L already grows with duration) add +1 from 120 min and +2 from
+210 min while the value is ≤ 6. Not rounded, clamped 1–10; a missing L counts as 5. Examples: Sweet
+Spot 3x20 @ 92% (L 8.2) → 7.6; 5 h endurance (L 8.4) → 4.7; reference sessions → the zone number.
+
+**Level step — `calculateNewLevel(P, L, rpe, completed, zone, minutes)`**:
+- Completed and L > P: move a share of the gap toward L — 50% at or below the expected RPE
+  (`progressionExpectedRpe`), then 35% / 20% / 10% for 1 / 2 / 3+ points above (rating − expected,
+  rounded) — capped at +2 per ride.
 - Completed and L ≤ P: +0.1 if L is within 1 level of P and RPE ≤ expected, else no change.
 - Not completed: −0.5 if L ≤ P, else unchanged (the old rule).
 - No ceiling other than 10. A harder workout at the same RPE never gains less.
@@ -600,7 +607,8 @@ estimateRideFtp(ride)    // Best 20-min power x 0.95, or best 60-min power if hi
 buildEftpTimeline(history, today) // { byRideId, current, firstStreamDate }
 applyDecay(levels, lastWorkedDates, asOf?) // 14-day grace, -0.1/week (VO2max/Anaerobic 1.5x), floor max(1.0, level*0.5); asOf defaults to today
 workoutLevelFromStructure(ride, ftp)     // V2 Phase 7: 1.0-10.0 workout level, or null (see Progression model)
-calculateNewLevel(current, L, rpe, completed, zone) // V2 Phase 7 level step (see Progression model)
+calculateNewLevel(current, L, rpe, completed, zone, minutes) // V2 Phase 7 level step (see Progression model)
+progressionExpectedRpe(zone, L, minutes) // Session 34: expected RPE used by the level step
 recalculateLevelsFromHistory(history, fallbackFtp)  // V2 Phase 7 §7.4 replay → { levels, lastWorkedDates, scored, typical, manual }
 advanceLastWorked(lastWorkedDates, zone, date)       // move a zone's date forward only (never backwards)
 rideFtpAtTime(ride)                                   // NP ÷ IF: the FTP a ride was saved with, or null
@@ -1065,7 +1073,7 @@ detection keep reading the raw bins. Logic is in `lib/rideChart.js`:
   feeds the Log Ride ring, the Ride page card and the "Feels harder than usual" alert (Copy for Claude dropped it in Session 32),
   so they always agree. It is computed when needed and never stored, so changing the rules re-judges old
   rides without touching saved data.
-- **Progression levels are deliberately separate:** `calculateNewLevel` and the levels replay still use
-  `ZONE_EXPECTED_RPE` directly, so this model change moves no level. Rating a ride later from its Ride page
+- **Progression levels are deliberately separate:** `calculateNewLevel` and the levels replay use
+  `progressionExpectedRpe` (Session 34: scaled by workout level and ride length), not `expectedRpe`. Rating a ride later from its Ride page
   changes the stored `rpe` only; "Recalculate levels" in Settings would pick it up.
 - `RpeButtons` (`src/components/RpeButtons.jsx`) is the one picker. Checked by `tools/rpe-check.mjs`.

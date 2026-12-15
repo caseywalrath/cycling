@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  workoutLevelFromStructure, calculateNewLevel, applyDecay, advanceLastWorked, rideFtpAtTime,
+  workoutLevelFromStructure, calculateNewLevel, progressionExpectedRpe, applyDecay, advanceLastWorked, rideFtpAtTime,
   recalculateLevelsFromHistory, trickleFor, LEVEL_AT_REFERENCE,
 } from './progression.js';
 
@@ -131,7 +131,38 @@ describe('workoutLevelFromStructure', () => {
   });
 });
 
+describe('progressionExpectedRpe (Session 33)', () => {
+  it('a reference session expects the zone number; endurance expects 3', () => {
+    expect(progressionExpectedRpe('sweetspot', 5, 60)).toBe(6);
+    expect(progressionExpectedRpe('vo2max', 5, 60)).toBe(8);
+    expect(progressionExpectedRpe('endurance', 5, 80)).toBe(3);
+  });
+  it('rises half a point per workout level', () => {
+    expect(progressionExpectedRpe('sweetspot', 8.2, 75)).toBeCloseTo(7.6, 5);
+    expect(progressionExpectedRpe('sweetspot', 3, 45)).toBe(5);
+    expect(progressionExpectedRpe('endurance', 8.4, 300)).toBeCloseTo(4.7, 5);
+  });
+  it('adds the long-ride bump to interval zones only, while 6 or less', () => {
+    expect(progressionExpectedRpe('tempo', 5, 150)).toBe(6);
+    expect(progressionExpectedRpe('tempo', 5, 240)).toBe(7);
+    expect(progressionExpectedRpe('threshold', 5, 240)).toBe(7);
+    expect(progressionExpectedRpe('endurance', 6, 240)).toBe(3.5);
+  });
+  it('stays within 1–10 and treats a missing level as the reference', () => {
+    expect(progressionExpectedRpe('anaerobic', 10, 60)).toBe(10);
+    expect(progressionExpectedRpe('endurance', 1, 30)).toBe(1);
+    expect(progressionExpectedRpe('sweetspot', null, 60)).toBe(6);
+  });
+});
+
 describe('calculateNewLevel', () => {
+  it('Session 33: an honest rating on a hard workout gets the full share', () => {
+    // 3x20 @ 92% (~8.2) felt like an 8: expected ~7.6, so not "over"
+    expect(calculateNewLevel(6, 8.2, 8, true, 'sweetspot', 75)).toBeCloseTo(7.1, 5);
+    // 5 h endurance (~8.4) rated 6: +1 over (35%), was +2 (20%) before
+    expect(calculateNewLevel(6, 8.4, 6, true, 'endurance', 300)).toBeCloseTo(6 + 2.4 * 0.35, 5);
+  });
+
   it('fixes the old ceiling case: Sweet Spot 7.5, 3x20 at 92%, RPE 6 now gains', () => {
     const workout = L(intervalRide('sweetspot', [[3, 20, 0.92]]));
     expect(workout).toBeGreaterThan(7.5);
